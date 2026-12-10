@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Log in — TrustVault{% endblock %}
+{% block content %}
+<div class="card auth-card">
+    <h2>Log in to TrustVault</h2>
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/login">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required autocomplete="email" />
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" />
+
+        <button type="submit" style="width:100%;">Log in</button>
+    </form>
+    <p class="muted" style="margin-top:16px;">
+        New here? <a href="/signup">Create an account</a>
+    </p>
+</div>
+{% endblock %}

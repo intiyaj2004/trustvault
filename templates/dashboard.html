@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}My Documents — TrustVault{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Welcome, {{ user.full_name }}</h2>
+    <p class="muted">Your server-side session is active. Document upload, sharing, and audit controls are coming in the
+        next step.</p>
+</div>
+{% endblock %}
