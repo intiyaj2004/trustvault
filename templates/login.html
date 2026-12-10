@@ -1,22 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Log in — TrustVault{% endblock %}
+{% block title %}Sign in — TrustVault{% endblock %}
 {% block content %}
-<div class="card auth-card">
-    <h2>Log in to TrustVault</h2>
-    {% if error %}
-    <div class="alert alert-error">{{ error }}</div>
-    {% endif %}
-    <form method="post" action="/login">
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" required autocomplete="email" />
-
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" required autocomplete="current-password" />
-
-        <button type="submit" style="width:100%;">Log in</button>
-    </form>
-    <p class="muted" style="margin-top:16px;">
-        New here? <a href="/signup">Create an account</a>
+<div class="auth-hero">
+    <p class="eyebrow">Private Document Exchange</p>
+    <h1>Private, <span class="editorial-italic">by default.</span><br />Shared on your terms.</h1>
+    <p class="lead" style="margin: 16px auto 0;">
+        Sign in to manage confidential files, enforce view or download rights on the server, and inspect your audit
+        ledger.
     </p>
+
+    <div class="auth-form">
+        {% if error %}
+        <div class="notice notice-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/login" autocomplete="off">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" required placeholder="name@company.com"
+                autocomplete="username" />
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" required placeholder="Enter your password"
+                autocomplete="current-password" />
+
+            <button type="submit" style="width:100%; margin-top:6px;">Enter the vault</button>
+        </form>
+
+        <p class="muted" style="text-align:center; margin-top:24px;">
+            New to TrustVault? <a href="/signup">Create an account</a>
+        </p>
+    </div>
 </div>
 {% endblock %}

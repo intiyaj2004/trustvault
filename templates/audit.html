@@ -1,52 +1,72 @@
 {% extends "base.html" %}
-{% block title %}Audit Trail — TrustVault{% endblock %}
+{% block title %}Audit Ledger — TrustVault{% endblock %}
 {% block content %}
 
-<div class="card">
-    <h2>Append-Only Audit Trail</h2>
-    <p class="muted">
-        Every security-relevant action is logged with a SHA-256 hash chain and protected by a PostgreSQL
-        <code>BEFORE UPDATE OR DELETE</code> trigger. Entries cannot be edited or deleted through the app.
-    </p>
+<section class="section" style="padding-top: 8px;">
+    <p class="eyebrow">Append-Only Record</p>
+    <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap;">
+        <div>
+            <h1>Audit <span class="editorial-italic">ledger.</span></h1>
+            <p class="lead">
+                Every upload, share, view, download, revocation, and refused attempt is recorded in a SHA-256 hash chain
+                locked by a PostgreSQL trigger.
+            </p>
+        </div>
+        <a class="btn btn-light" href="/dashboard">&larr; Back to vault</a>
+    </div>
+</section>
 
+<section class="section" style="padding: 22px 0;">
     {% if chain_valid %}
-    <div class="alert alert-ok">
-        <strong>Integrity Verified:</strong> All {{ total_entries }} audit log entries pass SHA-256 hash-chain
-        verification.
+    <div class="notice" style="margin-bottom:0;">
+        <strong>Chain verified</strong> &mdash; all {{ total_entries }} audit entries match their SHA-256 links from
+        <code>GENESIS</code>.
     </div>
     {% else %}
-    <div class="alert alert-error">
-        <strong>Integrity Warning:</strong> Audit log hash-chain verification failed!
+    <div class="notice notice-error" style="margin-bottom:0;">
+        <strong>Integrity warning</strong> &mdash; audit hash-chain verification failed.
     </div>
     {% endif %}
+</section>
 
+<section class="section" style="padding-top: 24px;">
     {% if logs %}
-    <table>
-        <thead>
-            <tr>
-                <th>Time (UTC)</th>
-                <th>Actor</th>
-                <th>Action</th>
-                <th>Document</th>
-                <th>Details</th>
-                <th>Hash (Prefix)</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for log in logs %}
-            <tr>
-                <td class="muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-                <td>{{ log.actor_email }}</td>
-                <td><span class="badge">{{ log.action }}</span></td>
-                <td>{{ log.document_name or '—' }}</td>
-                <td class="muted">{{ log.details }}</td>
-                <td><code>{{ log.entry_hash[:12] }}...</code></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Actor</th>
+                    <th>Event</th>
+                    <th>Document</th>
+                    <th>Details</th>
+                    <th style="text-align:right; padding-right:0;">Hash</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="mono" style="white-space:nowrap;">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td>{{ log.actor_email }}</td>
+                    <td>
+                        {% if log.action in ('access_denied', 'revoke', 'delete') %}
+                        <span class="tag tag-rust">{{ log.action }}</span>
+                        {% elif log.action in ('upload', 'share') %}
+                        <span class="tag tag-forest">{{ log.action }}</span>
+                        {% else %}
+                        <span class="tag">{{ log.action }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ log.document_name or '—' }}</td>
+                    <td class="muted">{{ log.details }}</td>
+                    <td class="mono" style="text-align:right; padding-right:0;">{{ log.entry_hash[:12] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
-    <p class="muted">No audit entries yet.</p>
+    <p class="muted">No audit entries recorded yet.</p>
     {% endif %}
-</div>
+</section>
 {% endblock %}

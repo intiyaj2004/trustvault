@@ -1,85 +1,134 @@
 {% extends "base.html" %}
-{% block title %}My Documents — TrustVault{% endblock %}
+{% block title %}Vault — TrustVault{% endblock %}
 {% block content %}
 
+<section class="section" style="padding-top: 8px;">
+    <p class="eyebrow">Workspace · {{ user.full_name }}</p>
+    <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap;">
+        <div>
+            <h1>Your documents, <span class="editorial-italic">held privately.</span></h1>
+            <p class="lead">
+                {{ owned_docs|length }} owned &middot; {{ shared_docs|length }} shared with you. Access is verified on
+                the server for every request.
+            </p>
+        </div>
+        <a class="btn btn-light" href="/audit">Read audit ledger</a>
+    </div>
+</section>
+
 {% if message %}
-<div class="alert alert-ok">{{ message }}</div>
+<div class="notice" style="margin-top:28px;">{{ message }}</div>
 {% endif %}
 {% if error %}
-<div class="alert alert-error">{{ error }}</div>
+<div class="notice notice-error" style="margin-top:28px;">{{ error }}</div>
 {% endif %}
 
-<div class="card">
-    <h2>Upload a Confidential Document</h2>
-    <p class="muted">Files are private by default. Nobody can access them until you explicitly share them.</p>
-    <form method="post" action="/documents/upload" enctype="multipart/form-data">
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2>Deposit a file</h2>
+            <p class="muted" style="margin:4px 0 0;">Private by default (up to 10 MB). Stored directly in PostgreSQL
+                with no public file link.</p>
+        </div>
+    </div>
+    <form method="post" action="/documents/upload" enctype="multipart/form-data"
+        style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
         <input type="file" name="file" required />
-        <button type="submit">Upload Document</button>
+        <button type="submit">Upload privately</button>
     </form>
-</div>
+</section>
 
-<div class="card">
-    <h2>My Documents ({{ owned_docs|length }})</h2>
+<section class="section">
+    <div class="section-head">
+        <h2>My documents</h2>
+        <span class="count-note">{{ owned_docs|length }} item{% if owned_docs|length != 1 %}s{% endif %}</span>
+    </div>
+
     {% if owned_docs %}
-    <table>
-        <thead>
-            <tr>
-                <th>Filename</th>
-                <th>Size</th>
-                <th>Uploaded</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for doc in owned_docs %}
-            <tr>
-                <td><strong>{{ doc.filename }}</strong></td>
-                <td class="muted">{{ (doc.size_bytes / 1024)|round(1) }} KB</td>
-                <td class="muted">{{ doc.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
-                <td>
-                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/view" target="_blank">View</a>
-                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/download">Download</a>
-                    <a class="btn btn-sm" href="/documents/{{ doc.id }}/manage">Share / Manage</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Document</th>
+                    <th>Size</th>
+                    <th>Deposited (UTC)</th>
+                    <th style="text-align:right; padding-right:0;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in owned_docs %}
+                <tr>
+                    <td>
+                        <div style="font-weight:500;">{{ doc.filename }}</div>
+                        <div class="mono">{{ doc.id }}</div>
+                    </td>
+                    <td class="muted">{{ (doc.size_bytes / 1024)|round(1) }} KB</td>
+                    <td class="muted">{{ doc.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+                    <td style="padding-right:0;">
+                        <div class="row-actions" style="justify-content:flex-end;">
+                            <a class="btn-text" href="/documents/{{ doc.id }}/view" target="_blank">View</a>
+                            <a class="btn-text" href="/documents/{{ doc.id }}/download">Download</a>
+                            <a class="btn btn-light" style="padding:6px 14px; font-size:0.8rem;"
+                                href="/documents/{{ doc.id }}/manage">Access &amp; Share</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
     <p class="muted">You haven't uploaded any documents yet.</p>
     {% endif %}
-</div>
+</section>
 
-<div class="card">
-    <h2>Shared With Me ({{ shared_docs|length }})</h2>
+<section class="section">
+    <div class="section-head">
+        <h2>Shared with me</h2>
+        <span class="count-note">{{ shared_docs|length }} item{% if shared_docs|length != 1 %}s{% endif %}</span>
+    </div>
+
     {% if shared_docs %}
-    <table>
-        <thead>
-            <tr>
-                <th>Filename</th>
-                <th>Owner</th>
-                <th>Permission</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for doc in shared_docs %}
-            <tr>
-                <td><strong>{{ doc.filename }}</strong></td>
-                <td class="muted">{{ doc.owner_email }}</td>
-                <td><span class="badge">{{ doc.permission }}</span></td>
-                <td>
-                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/view" target="_blank">View</a>
-                    {% if doc.permission == 'download' %}
-                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/download">Download</a>
-                    {% endif %}
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Document</th>
+                    <th>Owner</th>
+                    <th>Access Level</th>
+                    <th style="text-align:right; padding-right:0;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in shared_docs %}
+                <tr>
+                    <td>
+                        <div style="font-weight:500;">{{ doc.filename }}</div>
+                        <div class="mono">{{ doc.id }}</div>
+                    </td>
+                    <td class="muted">{{ doc.owner_email }}</td>
+                    <td>
+                        {% if doc.permission == 'download' %}
+                        <span class="tag tag-forest">View &amp; Download</span>
+                        {% else %}
+                        <span class="tag">View only</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding-right:0;">
+                        <div class="row-actions" style="justify-content:flex-end;">
+                            <a class="btn-text" href="/documents/{{ doc.id }}/view" target="_blank">View</a>
+                            {% if doc.permission == 'download' %}
+                            <a class="btn-text" href="/documents/{{ doc.id }}/download">Download</a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
-    <p class="muted">No documents have been shared with you yet.</p>
+    <p class="muted">No documents are currently shared with you.</p>
     {% endif %}
-</div>
+</section>
 {% endblock %}
