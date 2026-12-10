@@ -1,20 +1,26 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Optional
+from urllib.parse import quote
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from app.access import get_document_and_permission, sanitize_filename
 from app.auth import (
     SESSION_COOKIE_NAME,
     create_session,
     delete_session,
     get_current_user,
     hash_password,
+    require_user,
     set_session_cookie,
     verify_password,
 )
 from app.db import get_conn, run_migrations, write_audit_log
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 @asynccontextmanager
@@ -158,8 +164,143 @@ def logout(request: Request):
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
-def dashboard(request: Request):
+def dashboard(request: Request, msg: Optional[str] = None, err: Optional[str] = None):
     user = get_current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
-    return templates.TemplateResponse(request, "dashboard.html", {"user": user})
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, filename, content_type, size_bytes, created_at
+                FROM documents
+                WHERE owner_id = %s
+                ORDER BY created_at DESC
+                """,
+                (user["id"],),
+            )
+            owned_docs = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT d.id, d.filename, d.size_bytes, s.permission, u.email AS owner_email
+                FROM document_shares s
+                JOIN documents d ON d.id = s.document_id
+                JOIN users u ON u.id = d.owner_id
+                WHERE s.shared_with_user_id = %s
+                ORDER BY s.created_at DESC
+                """,
+                (user["id"],),
+            )
+            shared_docs = cur.fetchall()
+
+    return templates.TemplateResponse(
+        request,
+        "dashboard.html",
+        {
+            "user": user,
+            "owned_docs": owned_docs,
+            "shared_docs": shared_docs,
+            "message": msg,
+            "error": err,
+        },
+    )
+
+
+@app.post("/documents/upload")
+async def upload_document(request: Request, file: UploadFile = File(...)):
+    user = require_user(request)
+    content = await file.read()
+    if not content:
+        return RedirectResponse(
+            "/dashboard?err=" + quote("Cannot upload an empty file."), status_code=303
+        )
+    if len(content) > MAX_UPLOAD_BYTES:
+        return RedirectResponse(
+            "/dashboard?err=" + quote("File exceeds the 10 MB limit."), status_code=303
+        )
+
+    filename = sanitize_filename(file.filename or "document")
+    content_type = file.content_type or "application/octet-stream"
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO documents (owner_id, filename, content_type, size_bytes, content)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (user["id"], filename, content_type, len(content), content),
+            )
+            doc_id = cur.fetchone()["id"]
+            write_audit_log(
+                conn,
+                user["id"],
+                user["email"],
+                "upload",
+                document_id=doc_id,
+                document_name=filename,
+                details=f"Uploaded private document ({len(content)} bytes)",
+            )
+        conn.commit()
+
+    return RedirectResponse(
+        "/dashboard?msg=" + quote(f"Uploaded '{filename}' (private by default)."),
+        status_code=303,
+    )
+
+
+@app.get("/documents/{doc_id}/view")
+def view_document(doc_id: str, request: Request):
+    user = require_user(request)
+    with get_conn() as conn:
+        doc = get_document_and_permission(conn, doc_id, user, required_level="view")
+        write_audit_log(
+            conn,
+            user["id"],
+            user["email"],
+            "view",
+            document_id=doc["id"],
+            document_name=doc["filename"],
+            details="Viewed document inline",
+        )
+        conn.commit()
+
+    headers = {
+        "Content-Disposition": f'inline; filename="{doc["filename"]}"',
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    }
+    return Response(
+        content=bytes(doc["content"]), media_type=doc["content_type"], headers=headers
+    )
+
+
+@app.get("/documents/{doc_id}/download")
+def download_document(doc_id: str, request: Request):
+    user = require_user(request)
+    with get_conn() as conn:
+        doc = get_document_and_permission(conn, doc_id, user, required_level="download")
+        write_audit_log(
+            conn,
+            user["id"],
+            user["email"],
+            "download",
+            document_id=doc["id"],
+            document_name=doc["filename"],
+            details="Downloaded document",
+        )
+        conn.commit()
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="{doc["filename"]}"',
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    }
+    return Response(
+        content=bytes(doc["content"]), media_type=doc["content_type"], headers=headers
+    )

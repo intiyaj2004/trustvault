@@ -1,9 +1,84 @@
 {% extends "base.html" %}
 {% block title %}My Documents — TrustVault{% endblock %}
 {% block content %}
+
+{% if message %}
+<div class="alert alert-ok">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
 <div class="card">
-    <h2>Welcome, {{ user.full_name }}</h2>
-    <p class="muted">Your server-side session is active. Document upload, sharing, and audit controls are coming in the
-        next step.</p>
+    <h2>Upload a Confidential Document</h2>
+    <p class="muted">Files are private by default. Nobody can access them until you explicitly share them.</p>
+    <form method="post" action="/documents/upload" enctype="multipart/form-data">
+        <input type="file" name="file" required />
+        <button type="submit">Upload Document</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>My Documents ({{ owned_docs|length }})</h2>
+    {% if owned_docs %}
+    <table>
+        <thead>
+            <tr>
+                <th>Filename</th>
+                <th>Size</th>
+                <th>Uploaded</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for doc in owned_docs %}
+            <tr>
+                <td><strong>{{ doc.filename }}</strong></td>
+                <td class="muted">{{ (doc.size_bytes / 1024)|round(1) }} KB</td>
+                <td class="muted">{{ doc.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+                <td>
+                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/view" target="_blank">View</a>
+                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/download">Download</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="muted">You haven't uploaded any documents yet.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Shared With Me ({{ shared_docs|length }})</h2>
+    {% if shared_docs %}
+    <table>
+        <thead>
+            <tr>
+                <th>Filename</th>
+                <th>Owner</th>
+                <th>Permission</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for doc in shared_docs %}
+            <tr>
+                <td><strong>{{ doc.filename }}</strong></td>
+                <td class="muted">{{ doc.owner_email }}</td>
+                <td><span class="badge">{{ doc.permission }}</span></td>
+                <td>
+                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/view" target="_blank">View</a>
+                    {% if doc.permission == 'download' %}
+                    <a class="btn btn-secondary btn-sm" href="/documents/{{ doc.id }}/download">Download</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No documents have been shared with you yet.</p>
+    {% endif %}
 </div>
 {% endblock %}
